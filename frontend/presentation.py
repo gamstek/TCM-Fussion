@@ -56,7 +56,7 @@ def intro_markdown():
         "推理中间图片（裁图/分割掩码/测量结果图）与最终判别报告。\n\n"
         "- 上传顺序即视野顺序；图片内容不能重复。\n"
         "- 任务运行中可点击输入框右侧的停止按钮取消。\n"
-        "- 新建对话会保存当前会话；旧会话可从下方历史列表只读打开，不调用模型。"
+        "- 左侧“历史会话”保存每次对话，可随时打开已结束或进行中的会话。"
     )
 
 
@@ -78,8 +78,21 @@ def candidates_markdown(rows):
     return "\n".join(lines)
 
 
-def thought_markdown(thought):
-    parts = [thought.get("text") or "（本轮无文本）"]
+def thought_text(thought):
+    """思考正文；优先展示模型隐藏思考，候选审查改写时保留原始说明。"""
+    text = thought.get("text") or "（本轮无文本）"
+    label = ("采用说明（候选审查）" if thought.get("summary_source") == "candidate_audit"
+             else "决策说明")
+    reasoning = str(thought.get("reasoning") or "").strip()
+    if reasoning:
+        return "\n\n".join(["**模型思考**", reasoning, f"**{label}**", text])
+    proposed = str(thought.get("proposed_text") or "").strip()
+    if proposed and proposed != text:
+        return "\n\n".join(["**模型原始说明**", proposed, f"**{label}**", text])
+    return text
+
+
+def thought_meta(thought):
     meta = []
     if thought.get("tool"):
         meta.append(f"动作：{thought['tool']}")
@@ -91,9 +104,15 @@ def thought_markdown(thought):
         meta.append(f"停止建议：{thought['stop_advisory']}")
     if thought.get("total_tokens") is not None:
         meta.append(f"tokens：{thought['total_tokens']}")
+    return " · ".join(meta)
+
+
+def thought_markdown(thought):
+    parts = [thought_text(thought)]
+    meta = thought_meta(thought)
     if meta:
         parts.append("---")
-        parts.append(" · ".join(meta))
+        parts.append(meta)
     return "\n\n".join(parts)
 
 

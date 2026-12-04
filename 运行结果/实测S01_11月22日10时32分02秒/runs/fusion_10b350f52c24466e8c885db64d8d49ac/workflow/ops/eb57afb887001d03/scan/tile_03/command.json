@@ -1,12 +1,3 @@
-{
-  "argv": [
-    "D:\\TCM_Fusion\\.venv\\vision\\Scripts\\python.exe",
-    "-X",
-    "utf8",
-    "-m",
-    "TCM_Fusion.cli.workflow_worker",
-    "--context",
-    "D:\\TCM_Fusion\\运行结果\\实测S01_11月22日10时32分02秒\\runs\\fusion_10b350f52c24466e8c885db64d8d49ac\\workflow\\ops\\eb57afb887001d03\\scan\\tile_03\\locate.json"
-  ],
-  "timeout_seconds": 180.0
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:c82cb585f84c56838afa64307892a5c67728a1deda18eb670b12b2cb2cab643b
+size 373

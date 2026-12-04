@@ -132,7 +132,11 @@ class VisualObservationTests(WorkflowFixture, unittest.TestCase):
         self.assertEqual([choice['mode'] for choice in choices], ['explicit_preset','agent_brief'])
         self.assertEqual(thoughts[1]['decision_summary'], rationale)
         self.assertEqual(thoughts[1]['decision_summary_capture'], 'complete')
-        self.assertNotIn('PRIVATE_FIXTURE_FIELD', json.dumps(trace, ensure_ascii=False))
+        # 隐藏思考写入 thought 事件供前端展示，但不得回灌规划/视觉请求。
+        self.assertEqual([row.get('reasoning_content') for row in thoughts],
+                         ['PRIVATE_FIXTURE_FIELD'] * len(thoughts))
+        self.assertNotIn('PRIVATE_FIXTURE_FIELD', json.dumps(payloads, ensure_ascii=False))
+        self.assertNotIn('PRIVATE_FIXTURE_FIELD', json.dumps(menus, ensure_ascii=False))
         rows = [r for r in read_json(workflow.operations)['entries'].values() if r['tool'] == 'inspect_crop']
         self.assertEqual(len(rows), 2)
         follow = next(r for r in rows if r.get('visual_brief'))

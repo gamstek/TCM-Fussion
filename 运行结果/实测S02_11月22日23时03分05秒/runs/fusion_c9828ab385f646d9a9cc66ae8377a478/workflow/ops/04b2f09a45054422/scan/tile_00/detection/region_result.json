@@ -1,14 +1,3 @@
-{
-  "dets": [],
-  "roi": [
-    0,
-    0,
-    1024,
-    1536
-  ],
-  "feature_id": "single_crystal",
-  "engine": "glm_targeted",
-  "count": 0,
-  "replacements": {},
-  "coordinate_system": "original_pixels"
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:e8134e723da2e12106178492d3c8edc446a9cd9bab87843768067b8c60c7a21d
+size 206

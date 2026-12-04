@@ -48,6 +48,9 @@ def _build_case(root):
         "events": [
             {"phase": "planning_menu"},
             {"phase": "thought", "decision_summary": "先做初检，再决定分割对象",
+             "reasoning_content": "先核对初检回执是否完整。",
+             "proposed_decision_summary": "模型原始说明：先看初检结果。",
+             "decision_summary_source": "candidate_audit",
              "tool": "detect_fov_initial", "action_id": "a1", "decision_source": "model",
              "physical_partner_ids": ["a2"],
              "execution_choice": {"kind": "action"},
@@ -163,7 +166,19 @@ class BuildViewTest(unittest.TestCase):
             self.assertAlmostEqual(view["candidates"][0]["probability"], 0.8, places=6)
             self.assertEqual(len(view["thoughts"]), 1)
             self.assertIn("先做初检", view["thoughts"][0]["text"])
+            self.assertEqual(view["thoughts"][0]["reasoning"], "先核对初检回执是否完整。")
+            self.assertEqual(view["thoughts"][0]["proposed_text"], "模型原始说明：先看初检结果。")
+            self.assertEqual(view["thoughts"][0]["summary_source"], "candidate_audit")
             self.assertEqual(view["thoughts"][0]["physical_partner_ids"], ["a2"])
+            thought_markdown = presentation.thought_markdown(view["thoughts"][0])
+            self.assertIn("模型思考", thought_markdown)
+            self.assertIn("先核对初检回执是否完整。", thought_markdown)
+            self.assertIn("采用说明（候选审查）", thought_markdown)
+            self.assertIn("动作：detect_fov_initial", thought_markdown)
+            fallback = presentation.thought_text({
+                "text": "采用说明", "proposed_text": "模型原始说明",
+                "summary_source": "candidate_audit"})
+            self.assertIn("模型原始说明", fallback)
             self.assertEqual(view["tools"][0]["tool"], "detect_fov_initial")
             self.assertEqual(view["tools"][0]["action_id"], "a1")
             self.assertEqual(view["tools"][0]["elapsed_seconds"], 10.01)
@@ -588,6 +603,42 @@ class RunnerTest(unittest.TestCase):
         runner._proc = Running()
         with self.assertRaises(RuntimeError):
             runner._ensure_idle()
+
+
+class PlanningStreamTest(unittest.TestCase):
+    def test_parses_deltas_and_done(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            (run / "planning_stream.jsonl").write_text(
+                "\n".join([
+                    json.dumps({"type": "start", "request_number": 2}),
+                    json.dumps({"type": "reasoning", "delta": "先看"}),
+                    json.dumps({"type": "reasoning", "delta": "缺口"}),
+                    json.dumps({"type": "content", "delta": "选择A1"}),
+                    json.dumps({"type": "done", "request_number": 2}),
+                ]),
+                encoding="utf-8",
+            )
+            stream = artifacts.planning_stream(run)
+            self.assertEqual(stream["request"], 2)
+            self.assertEqual(stream["reasoning"], "先看缺口")
+            self.assertEqual(stream["content"], "选择A1")
+            self.assertTrue(stream["done"])
+            self.assertIsNone(stream["error"])
+
+    def test_missing_and_partial_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            self.assertIsNone(artifacts.planning_stream(run))
+            (run / "planning_stream.jsonl").write_text(
+                json.dumps({"type": "start", "request_number": 1}) + "\n"
+                + json.dumps({"type": "reasoning", "delta": "思考"}) + "\n"
+                + '{"type": "reasoning", "delta": "半写',
+                encoding="utf-8",
+            )
+            stream = artifacts.planning_stream(run)
+            self.assertEqual(stream["reasoning"], "思考")
+            self.assertFalse(stream["done"])
 
 
 if __name__ == "__main__":

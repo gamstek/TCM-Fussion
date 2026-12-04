@@ -1,12 +1,3 @@
-{
-  "argv": [
-    "D:\\TCM_Fusion\\.venv\\yolo\\Scripts\\python.exe",
-    "-X",
-    "utf8",
-    "-m",
-    "TCM_Fusion.cli.yolo_worker",
-    "--context",
-    "D:\\TCM_Fusion\\运行结果\\实测大青叶_11月20日17时13分56秒\\runs\\fusion_d3bd9150837c4d0bb5e5836bf4916ba1\\workflow\\ops\\d682cbe3cdde4fff\\yolo_crop.json"
-  ],
-  "timeout_seconds": 180.0
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:d46e8599db6eb52a37c6490e36ee08e8944ed368db4393f295f283aeab6be5aa
+size 361

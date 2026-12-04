@@ -1,13 +1,3 @@
-{
-  "views": [
-    {
-      "source": "E:\\TCM_Fusion\\dataset\\白芍4图\\B20240866.jpg",
-      "sha256": "a85fe9455e0c52ca35ad7ac7fded2f649868aa3ed5788e01a38d1a3272750710",
-      "view": "view_01.jpg"
-    }
-  ],
-  "reference_excluded_from_agent": true,
-  "previous_visual_artifacts_reused": false,
-  "a_cache_reused": false,
-  "same_physical_specimen_verified": false
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:5f57c6dc41d582a7ab740a78bbbbc33d9e81410a405d3106943d76fa52a49b1d
+size 372

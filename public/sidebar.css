@@ -1,0 +1,470 @@
+:root {
+  --tcm-sidebar-width: 260px;
+}
+
+#tcm-sessions-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--tcm-sidebar-width);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: hsl(var(--sidebar-background, var(--background)));
+  border-right: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
+  font-size: 13px;
+}
+
+body.tcm-sidebar-open #root {
+  margin-left: var(--tcm-sidebar-width);
+  width: calc(100% - var(--tcm-sidebar-width));
+}
+
+@media (min-width: 901px) {
+  /* 侧栏已有“新建对话”；隐藏 Chainlit 自带的悬浮铅笔，避免叠在侧栏上。 */
+  body.tcm-sidebar-open #new-chat-button {
+    display: none;
+  }
+}
+
+.tcm-sidebar-head {
+  padding: 18px 16px 12px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.tcm-sidebar-brand {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.tcm-sidebar-sub {
+  margin-top: 2px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+
+.tcm-new-chat {
+  width: 100%;
+  margin-top: 14px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tcm-new-chat:hover {
+  border-color: hsl(var(--primary));
+  color: hsl(var(--primary));
+}
+
+.tcm-session-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 8px 16px;
+}
+
+.tcm-session-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.tcm-session-list::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: hsl(var(--muted));
+}
+
+.tcm-session-empty {
+  padding: 18px 8px;
+  color: hsl(var(--muted-foreground));
+  text-align: center;
+  font-size: 12px;
+}
+
+.tcm-session-item {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  margin-bottom: 4px;
+  border-radius: 7px;
+  background: transparent;
+  color: hsl(var(--foreground));
+}
+
+.tcm-session-item:hover {
+  background: hsl(var(--muted));
+}
+
+.tcm-session-open {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  padding: 9px 4px 9px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tcm-session-more {
+  flex: 0 0 auto;
+  width: 28px;
+  margin: 4px 5px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  font-size: 16px;
+  line-height: 24px;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.tcm-session-item:hover .tcm-session-more,
+.tcm-session-item.menu-open .tcm-session-more,
+.tcm-session-more:focus-visible {
+  opacity: 1;
+}
+
+.tcm-session-more:hover {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
+
+@media (hover: none) {
+  .tcm-session-more {
+    opacity: 1;
+  }
+}
+
+.tcm-session-menu {
+  position: absolute;
+  top: 36px;
+  right: 6px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 112px;
+  padding: 4px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--card));
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.28);
+}
+
+.tcm-session-menu button {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: hsl(var(--foreground));
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tcm-session-menu button:hover {
+  background: hsl(var(--muted));
+}
+
+.tcm-session-menu button.danger {
+  color: #f87171;
+}
+
+.tcm-session-item.active {
+  background: hsl(var(--card));
+  box-shadow: inset 2px 0 0 hsl(var(--primary));
+}
+
+.tcm-session-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: hsl(var(--muted-foreground));
+}
+
+.tcm-session-dot.running {
+  background: hsl(var(--primary));
+  box-shadow: 0 0 0 0 hsl(var(--primary));
+  animation: tcm-pulse 1.6s infinite;
+}
+
+.tcm-session-dot.completed {
+  background: #4ade80;
+}
+
+.tcm-session-dot.failed {
+  background: #f87171;
+}
+
+.tcm-session-dot.cancelled,
+.tcm-session-dot.waiting {
+  background: hsl(var(--muted-foreground));
+}
+
+.tcm-session-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tcm-session-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.tcm-session-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+@keyframes tcm-pulse {
+  0% {
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 6px hsl(var(--primary) / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0);
+  }
+}
+
+/* 右侧运行导航：每个运行一个点，悬浮显示“运行 N · 样品（状态）”。 */
+#tcm-run-rail {
+  position: fixed;
+  top: 50%;
+  right: 18px;
+  z-index: 45;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 9px 7px;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card) / 0.92);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
+  transform: translateY(-50%);
+  backdrop-filter: blur(6px);
+}
+
+#tcm-run-rail.visible {
+  display: flex;
+}
+
+.tcm-run-dot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tcm-run-dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: hsl(var(--muted-foreground) / 0.5);
+  transition: background 0.15s, transform 0.15s;
+}
+
+.tcm-run-dot:hover::before,
+.tcm-run-dot:focus-visible::before,
+.tcm-run-dot.active::before {
+  background: hsl(var(--foreground));
+  transform: scale(1.35);
+}
+
+.tcm-run-dot::after {
+  content: attr(data-title);
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+  padding: 5px 9px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 7px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.tcm-run-dot:hover::after,
+.tcm-run-dot:focus-visible::after {
+  opacity: 1;
+}
+
+@media (max-width: 900px) {
+  #tcm-sessions-sidebar {
+    display: none;
+  }
+  body.tcm-sidebar-open #root {
+    margin-left: 0;
+    width: 100%;
+  }
+  #tcm-run-rail {
+    display: none !important;
+  }
+}
+
+/* 会话重命名 / 删除确认对话框 */
+.tcm-dialog {
+  width: min(360px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
+
+.tcm-dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+.tcm-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+}
+
+.tcm-dialog-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.tcm-dialog-text {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.tcm-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+
+.tcm-dialog-field input {
+  padding: 8px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.tcm-dialog-field input:focus {
+  border-color: hsl(var(--primary));
+}
+
+.tcm-dialog-error {
+  color: #f87171;
+  font-size: 12px;
+}
+
+.tcm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.tcm-dialog-actions button {
+  padding: 6px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tcm-dialog-actions button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.tcm-dialog-confirm {
+  border-color: hsl(var(--primary)) !important;
+  background: hsl(var(--primary)) !important;
+  color: #fff !important;
+}
+
+/* 懒加载占位：图片尚未进入视口时保留一块灰色区域，减少滚动跳动。 */
+.tcm-lazy-pending {
+  min-width: 120px;
+  min-height: 160px;
+  background: rgba(148, 163, 184, 0.12);
+  border-radius: 4px;
+}
+
+/* 离开底部后出现，点击恢复跟随并跳到最新内容。 */
+#tcm-scroll-latest {
+  position: fixed;
+  right: 24px;
+  bottom: 104px;
+  z-index: 60;
+  display: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-size: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+  cursor: pointer;
+}
+
+#tcm-scroll-latest.visible {
+  display: block;
+}
+
+#tcm-scroll-latest:hover {
+  border-color: hsl(var(--primary));
+}
+
+@media (max-width: 900px) {
+  #tcm-scroll-latest {
+    right: 12px;
+    bottom: 96px;
+  }
+}

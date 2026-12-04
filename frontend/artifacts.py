@@ -181,6 +181,9 @@ def thoughts(run_dir):
         rows.append({
             "index": len(rows) + 1,
             "text": str(event.get("decision_summary") or "").strip(),
+            "reasoning": str(event.get("reasoning_content") or "").strip(),
+            "proposed_text": str(event.get("proposed_decision_summary") or "").strip(),
+            "summary_source": event.get("decision_summary_source"),
             "tool": event.get("tool"),
             "action_id": event.get("action_id"),
             "physical_partner_ids": event.get("physical_partner_ids") or [],
@@ -191,6 +194,44 @@ def thoughts(run_dir):
             "total_tokens": usage.get("total_tokens"),
         })
     return rows, None
+
+
+def planning_stream(run_dir):
+    """读取规划流式增量（``planning_stream.jsonl``）；缺失或半写时返回 ``None``。"""
+    if not run_dir:
+        return None
+    path = Path(run_dir) / "planning_stream.jsonl"
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    reasoning, content = [], []
+    request, done, error = None, False, None
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(row, dict):
+            continue
+        kind = row.get("type")
+        if kind == "start":
+            request = row.get("request_number")
+            reasoning, content = [], []
+            done, error = False, None
+        elif kind == "reasoning":
+            reasoning.append(str(row.get("delta") or ""))
+        elif kind == "content":
+            content.append(str(row.get("delta") or ""))
+        elif kind == "done":
+            done = True
+        elif kind == "error":
+            done = True
+            error = row.get("reason")
+    if request is None:
+        return None
+    return {"request": request, "reasoning": "".join(reasoning),
+            "content": "".join(content), "done": done, "error": error}
 
 
 def _scan_summary(run_dir, key):

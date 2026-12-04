@@ -209,7 +209,7 @@
             "button": "\u65b0\u5efa\u5bf9\u8bdd",
             "dialog": {
                 "title": "\u521b\u5efa\u65b0\u5bf9\u8bdd",
-                "description": "当前对话会保存到历史会话；开始新对话后可从历史列表打开。确定要继续吗？",
+                "description": "当前对话会保存到左侧“历史会话”；开始新对话后可从左侧打开。确定要继续吗？",
                 "tooltip": "\u65b0\u5efa\u5bf9\u8bdd"
             }
         },
