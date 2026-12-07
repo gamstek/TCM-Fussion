@@ -1,14 +1,3 @@
-{
-  "operation_key": "e35466df7c38b3a1b000b343b0f85dd243dc44a81d70760839117244cf4a6c9c",
-  "budget_path": "D:\\TCM_Fusion\\运行结果\\实测大青叶_11月20日17时13分56秒\\runs\\fusion_d3bd9150837c4d0bb5e5836bf4916ba1\\workflow\\resources.json",
-  "limits": {
-    "initialization": 5,
-    "recompute": 30,
-    "network": 200,
-    "planning": 60,
-    "observation": 40,
-    "total": 400,
-    "finalization": 1
-  },
-  "identity": "d8bb3a30a36a09874fa1634e1a641881cac0713295c9e9ad767534bc69fa4d2d"
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:26754ed4fa07a6ad907f087b2438c0c8fe4c695bb31f0b2ccbc3b4c5e8d663dc
+size 505

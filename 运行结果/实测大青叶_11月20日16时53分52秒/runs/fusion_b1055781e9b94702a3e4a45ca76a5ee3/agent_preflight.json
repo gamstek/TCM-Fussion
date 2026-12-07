@@ -1,31 +1,3 @@
-{
-  "ready": true,
-  "required": true,
-  "checks": [
-    {
-      "name": "vlm服务地址",
-      "ok": true,
-      "code": "OK",
-      "detail": "base_url须为兼容服务根地址，不在URL中携带凭据；此检查不证明服务可达"
-    },
-    {
-      "name": "vlm模型名称",
-      "ok": true,
-      "code": "OK",
-      "detail": "model须由账号实际开通的模型名称填写"
-    },
-    {
-      "name": "vlm凭据一致性",
-      "ok": true,
-      "code": "OK",
-      "detail": "原规划与检测客户端优先级不同；不要同时配置不同的文件密钥和环境密钥"
-    },
-    {
-      "name": "vlm凭据已提供",
-      "ok": true,
-      "code": "OK",
-      "detail": "请在实际启动进程中设置api_key_env指定的变量；不要把密钥写进报告"
-    }
-  ],
-  "network_tested": false
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:2fd2194d2dbde2345f863ef89ce7ae5ac46c2e8f91cb8d278bb701556e7ec874
+size 836

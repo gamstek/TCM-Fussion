@@ -7,6 +7,7 @@ Chainlit 未启用数据层时，新建对话会清空当前页面；这里把�
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -18,8 +19,15 @@ from pathlib import Path
 
 SESSION_SCHEMA = "tcm-frontend-session/v1"
 SESSION_ROOT = Path(__file__).resolve().parents[1] / "frontend_runtime" / "sessions"
+# 左侧栏读取的会话清单；由会话写入时同步更新。
+MANIFEST_PATH = Path(__file__).resolve().parents[1] / "public" / "sessions.json"
+# 已删除会话的墓碑：阻止后台看护把文件写回，也阻止旧 case 再次导入。
+DELETED_PATH = SESSION_ROOT / "_deleted.json"
 _SESSION_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
 _MAX_EVENTS = 300
+_MAX_TITLE = 40
+_DELETED = set()
+_DELETED_LOCK = threading.Lock()
 
 STATUS_LABELS = {
     "new": "新建",
@@ -35,6 +43,26 @@ STATUS_LABELS = {
 
 def status_label(value):
     return STATUS_LABELS.get(str(value or ""), str(value or "未知"))
+
+
+def valid_id(value):
+    return bool(_SESSION_ID.fullmatch(str(value or "").strip()))
+
+
+def _read_json(path):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_json(path, data):
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_suffix(".tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.replace(target)
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +93,7 @@ def _defaults(data, session_id):
     data.setdefault("created_at", _now())
     data.setdefault("updated_at", data["created_at"])
     data.setdefault("title", "新会话")
+    data.setdefault("title_locked", False)
     data.setdefault("subject", None)
     data.setdefault("status", "new")
     data.setdefault("views", [])
@@ -97,7 +126,42 @@ def _display_title(data):
             text = str(event.get("text") or "").strip().replace("\n", " ")
             if text:
                 return text[:24] + ("…" if len(text) > 24 else "")
+    if data.get("status") == "cancelled":
+        return "已取消会话"
     return "未命名会话"
+
+
+def _deleted_state():
+    data = _read_json(DELETED_PATH) if DELETED_PATH.is_file() else {}
+    ids = {str(item) for item in data.get("session_ids") or []}
+    roots = {str(item) for item in data.get("case_roots") or []}
+    return ids, roots
+
+
+def mark_deleted(session_id, case_roots=()):
+    """记录已删除会话；阻止后台看护写回，并阻止旧 case 再次导入。"""
+    with _DELETED_LOCK:
+        _DELETED.add(str(session_id))
+        ids, roots = _deleted_state()
+        ids.add(str(session_id))
+        for root in case_roots or ():
+            try:
+                roots.add(str(Path(root).resolve()))
+            except OSError:
+                roots.add(str(root))
+        _write_json(DELETED_PATH, {
+            "session_ids": sorted(ids),
+            "case_roots": sorted(roots),
+        })
+
+
+def deleted_case(case_root):
+    """case 是否属于已删除会话，避免 ensure_legacy 重新导入。"""
+    try:
+        resolved = str(Path(case_root).resolve())
+    except OSError:
+        resolved = str(case_root)
+    return resolved in _deleted_state()[1]
 
 
 class SessionStore:
@@ -128,6 +192,8 @@ class SessionStore:
         return cls(f"{stamp}-{uuid.uuid4().hex[:6]}", root=root)
 
     def _write(self):
+        if self.id in _DELETED:
+            return
         self.data["updated_at"] = _now()
         try:
             self.root.mkdir(parents=True, exist_ok=True)
@@ -137,6 +203,8 @@ class SessionStore:
                 encoding="utf-8",
             )
             temporary.replace(self.path)
+            if self.root.resolve() == SESSION_ROOT.resolve():
+                export_manifest(self.root)
         except OSError as exc:
             logger.warning("会话记录写入失败：%s", exc)
 
@@ -146,6 +214,14 @@ class SessionStore:
                 if value is not None:
                     self.data[key] = value
             self._write()
+
+    def rename(self, title):
+        """用户手动重命名；后续上传/代号不再覆盖名称。"""
+        title = str(title or "").strip()
+        if not title or len(title) > _MAX_TITLE:
+            raise ValueError(f"会话名称需为 1-{_MAX_TITLE} 个字符")
+        self.update(title=title, title_locked=True)
+        return title
 
     def event(self, kind, text, **extra):
         text = str(text or "").strip()
@@ -166,7 +242,8 @@ class SessionStore:
             return
         title = str(self.data.get("title") or "")
         fields = {"upload_count": count}
-        if not title or title == "新会话" or re.fullmatch(r"\d+ 张图像", title):
+        if (not self.data.get("title_locked")
+                and (not title or title == "新会话" or re.fullmatch(r"\d+ 张图像", title))):
             fields["title"] = f"{count} 张图像"
         self.update(**fields)
 
@@ -183,10 +260,11 @@ class SessionStore:
         fields = {"views": views, "upload_count": len(views)}
         subject = str(self.data.get("subject") or "").strip()
         title = str(self.data.get("title") or "")
-        if subject:
-            fields["title"] = f"{subject} · {len(views)} 张" if views else subject
-        elif not title or title == "新会话" or re.fullmatch(r"\d+ 张图像", title):
-            fields["title"] = f"{len(views)} 张图像" if views else title
+        if not self.data.get("title_locked"):
+            if subject:
+                fields["title"] = f"{subject} · {len(views)} 张" if views else subject
+            elif not title or title == "新会话" or re.fullmatch(r"\d+ 张图像", title):
+                fields["title"] = f"{len(views)} 张图像" if views else title
         self.update(**fields)
 
     def set_subject(self, subject):
@@ -194,8 +272,10 @@ class SessionStore:
         if not subject:
             return
         count = len(self.data.get("views") or []) or int(self.data.get("upload_count") or 0)
-        title = f"{subject} · {count} 张" if count else subject
-        self.update(subject=subject, title=title)
+        fields = {"subject": subject}
+        if not self.data.get("title_locked"):
+            fields["title"] = f"{subject} · {count} 张" if count else subject
+        self.update(**fields)
 
     def add_run(self, case_root, subject=None):
         path = str(Path(case_root))
@@ -281,3 +361,131 @@ class SessionStore:
             })
         rows.sort(key=lambda row: to_timestamp(row.get("updated_at")), reverse=True)
         return rows[:limit]
+
+
+def export_manifest(root=None, path=None, limit=100):
+    """写左侧栏使用的会话清单；仅包含有内容的会话。"""
+    base = Path(root) if root else SESSION_ROOT
+    target = Path(path) if path else (
+        MANIFEST_PATH if base.resolve() == SESSION_ROOT.resolve() else base / "sessions.json"
+    )
+    rows = SessionStore.list_recent(limit=limit, root=base)
+    payload = {
+        "schema": "tcm-frontend-sessions/v1",
+        "updated_at": _now(),
+        "sessions": [{
+            "id": row["id"],
+            "title": row["title"],
+            "status": row.get("status"),
+            "status_label": status_label(row.get("status")),
+            "updated_at": row.get("updated_at"),
+            "display_time": format_time(row.get("updated_at")),
+            "upload_count": row.get("upload_count") or 0,
+            "running": row.get("status") == "running",
+        } for row in rows],
+    }
+    try:
+        _write_json(target, payload)
+    except OSError as exc:
+        logger.warning("会话清单写入失败：%s", exc)
+
+
+def ensure_legacy(output_root, root=None, limit=50):
+    """把还没有会话记录的已完成 case 导入为历史会话。"""
+    base = Path(root) if root else SESSION_ROOT
+    output_root = Path(output_root)
+    if not output_root.is_dir():
+        return 0
+
+    referenced = set()
+    if base.is_dir():
+        for path in base.glob("*.json"):
+            data = _read(path)
+            for run in (data or {}).get("runs") or []:
+                case_root = run.get("case_root") if isinstance(run, dict) else None
+                if case_root:
+                    try:
+                        referenced.add(str(Path(case_root).resolve()))
+                    except OSError:
+                        referenced.add(str(case_root))
+
+    cases = []
+    for item in output_root.iterdir():
+        if not item.is_dir() or item.name.startswith(("_", ".")):
+            continue
+        try:
+            has_report = any(item.glob("runs/*/report.md"))
+            mtime = item.stat().st_mtime
+        except OSError:
+            continue
+        if has_report:
+            cases.append((mtime, item))
+    cases.sort(key=lambda row: row[0], reverse=True)
+
+    imported = 0
+    for mtime, case in cases:
+        if imported >= limit:
+            break
+        try:
+            resolved = str(case.resolve())
+        except OSError:
+            resolved = str(case)
+        if resolved in referenced or deleted_case(case):
+            continue
+        session_id = "legacy-" + hashlib.sha1(resolved.encode("utf-8")).hexdigest()[:12]
+        target = base / f"{session_id}.json"
+        if target.exists():
+            continue
+
+        status = _read_json(case / "interface_status.json")
+        proof = _read_json(case / "input_proof.json")
+        subject = str(status.get("subject") or case.name)
+        started = status.get("started_at") or datetime.fromtimestamp(mtime).astimezone().isoformat(timespec="seconds")
+        updated = datetime.fromtimestamp(mtime).astimezone().isoformat(timespec="seconds")
+        views = []
+        for index, view in enumerate(proof.get("views") or [], 1):
+            if not isinstance(view, dict) or not view.get("view"):
+                continue
+            name = str(view["view"])
+            views.append({
+                "index": index,
+                "view": name,
+                "name": name,
+                "sha256": view.get("sha256"),
+                "preview": None,
+                "path": str(case / name),
+            })
+        data = {
+            "schema": SESSION_SCHEMA,
+            "id": session_id,
+            "created_at": started,
+            "updated_at": updated,
+            "title": f"{subject} · {format_time(started)}",
+            "subject": subject,
+            "status": "completed",
+            "upload_count": len(views),
+            "views": views,
+            "runs": [{
+                "case_root": resolved,
+                "subject": subject,
+                "started_at": started,
+                "ended_at": updated,
+                "status": "completed",
+            }],
+            "events": [{
+                "kind": "assistant",
+                "text": "该会话由历史运行导入。",
+                "at": updated,
+            }],
+        }
+        try:
+            _write_json(target, data)
+        except OSError as exc:
+            logger.warning("导入历史会话失败：%s", exc)
+            continue
+        referenced.add(resolved)
+        imported += 1
+
+    if imported:
+        export_manifest(base)
+    return imported

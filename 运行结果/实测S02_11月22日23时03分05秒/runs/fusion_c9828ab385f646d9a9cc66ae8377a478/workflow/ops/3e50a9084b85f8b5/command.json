@@ -1,12 +1,3 @@
-{
-  "argv": [
-    "E:\\TCM_Fusion\\.venv\\yolo\\Scripts\\python.exe",
-    "-X",
-    "utf8",
-    "-m",
-    "TCM_Fusion.cli.cnn_classifier_worker",
-    "--context",
-    "E:\\TCM_Fusion\\运行结果\\实测S02_11月22日23时03分05秒\\runs\\fusion_c9828ab385f646d9a9cc66ae8377a478\\workflow\\ops\\3e50a9084b85f8b5\\cnn_context.json"
-  ],
-  "timeout_seconds": 180.0
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:0c904028b5d6e7a633957ef77e56cef7404ac7e7b6c249026364dd9010073dcc
+size 367

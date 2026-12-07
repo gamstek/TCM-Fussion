@@ -1,34 +1,3 @@
-{
-  "dets": [
-    {
-      "label": "表皮细胞",
-      "tight_bbox": [
-        740.0,
-        878.5,
-        1334.0,
-        1415.5
-      ],
-      "confidence": "medium",
-      "score": 0.65,
-      "morphology": "表面观多角形细胞镶嵌排列成片，垂周壁呈波状弯曲，可见细胞界线",
-      "source_tight_bbox": [
-        839,
-        968,
-        1235,
-        1326
-      ],
-      "locate_expand": 1.5
-    }
-  ],
-  "roi": [
-    0,
-    0,
-    1920,
-    2160
-  ],
-  "feature_id": "epidermis_cell",
-  "engine": "glm_targeted",
-  "count": 1,
-  "replacements": {},
-  "coordinate_system": "original_pixels"
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:711df2490fd5a21077579052f4963fed998538d41ea3908c5b0e5d4c3056fe9c
+size 627

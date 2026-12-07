@@ -1,7 +1,3 @@
-{
-  "started_at": 1795167069.8512185,
-  "ended_at": 1795167073.8130894,
-  "elapsed_seconds": 3.953,
-  "returncode": 0,
-  "scope": "subprocess including local startup and cleanup"
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:90dcf9008f1b39fe4ecbf1b8e94b84b9f800051d06129b59103d965caea45920
+size 181

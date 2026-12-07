@@ -1,3 +1,4 @@
 # 前端独立依赖。安装到运行后端 multi-view 的解释器环境中，
 # 以便该进程同时具备后端依赖（langgraph、mcp 等）与 chainlit。
 chainlit==2.12.0
+Pillow>=10

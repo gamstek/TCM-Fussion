@@ -1,11 +1,12 @@
 """为视觉编码与模型请求提供可终止的子进程执行通道，临时载荷用完即删。
 
 请求通过独立 worker 子进程完成，使用文件 IPC 且不继承 MCP 协议管道；
-超时即整树终止，失败不自动重试（尤其不重发付费请求），响应正文不保留。
+超时即整树终止，失败不自动重试（尤其不重发付费请求），响应正文不保留；
+仅当调用方显式提供 ``stream_path`` 时，规划增量写入该文件供前端实时展示。
 
 主要定义：
 - encode_image: 经 worker 子进程把本地图像编码为模型可用的 data URL。
-- post: 经 worker 子进程发送模型请求，返回响应正文或抛出结构化上游错误。
+- post: 经 worker 子进程发送模型请求，返回响应正文或抛出结构化上游错误；可选写增量文件。
 - worker: worker 子进程入口，负责图像编码或转发模型 HTTP 请求并写结果文件。
 - _run_worker: 私有辅助，负责建临时目录、起子进程、按截止时间终止并读取结果。
 
@@ -64,9 +65,11 @@ def encode_image(path, seconds):
     return result['image_url']
 
 
-def post(payload,seconds, *, diagnostics=None):
-    result = _run_worker({'payload': payload, 'timeout': seconds}, seconds, 'WORKFLOW_TIMEOUT',
-                         diagnostics=diagnostics)
+def post(payload,seconds, *, stream_path=None, diagnostics=None):
+    request = {'payload': payload, 'timeout': seconds}
+    if stream_path:
+        request['stream_path'] = str(stream_path)
+    result = _run_worker(request, seconds, 'WORKFLOW_TIMEOUT', diagnostics=diagnostics)
     if diagnostics is not None:
         for key in ('http_status', 'vendor_code', 'error_type', 'transport_error_type', 'errno', 'winerror'):
             if key in result:
@@ -123,7 +126,17 @@ def worker(input_path,output_path):
     client=WorkerClient(Path(paths.DETECTION_CONFIG_DIR)/'vlm_config.json')
     client.timeout_s=min(client.timeout_s,request['timeout'])
     http_started = time.monotonic()
-    try:result={'body':client._post(request['payload'])}
+    try:
+        if request.get('stream_path') and hasattr(client, '_post_stream'):
+            stream_path = Path(request['stream_path'])
+            stream_path.parent.mkdir(parents=True, exist_ok=True)
+            with stream_path.open('a', encoding='utf-8') as stream:
+                def on_delta(kind, text):
+                    stream.write(json.dumps({'type': kind, 'delta': text}, ensure_ascii=False) + '\n')
+                    stream.flush()
+                result={'body':client._post_stream(request['payload'], on_delta)}
+        else:
+            result={'body':client._post(request['payload'])}
     except Exception as exc:
         result,_=service_error(exc)
         cause = exc.reason if isinstance(exc, URLError) and isinstance(exc.reason, Exception) else exc

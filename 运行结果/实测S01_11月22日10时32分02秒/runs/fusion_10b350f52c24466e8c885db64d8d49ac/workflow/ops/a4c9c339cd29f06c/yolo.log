@@ -1,1 +1,3 @@
-[ WARN:0@0.085] global grfmt_tiff.cpp:122 cv::TIFF_Warning TIFFFetchNormalTag: ASCII value for tag "CameraSerialNumber" does not end in null byte. Forcing it to be null
+version https://git-lfs.github.com/spec/v1
+oid sha256:1eb7e98dd7b376b8dc4a29a797653e84644fbad862b9f0a142ed108e5d3b82bb
+size 169

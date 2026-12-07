@@ -55,6 +55,72 @@ class AdjudicatorClient:
             self._http_headers_received(resp.status)
             return json.loads(resp.read().decode("utf-8"))
 
+    def _post_stream(self, payload, on_delta):
+        """流式请求；每收到一个增量就回调 ``on_delta(kind, text)``。
+
+        服务端不支持 SSE 而直接返回完整 JSON 时，按非流式结果处理并一次回调。
+        返回值保持与非流式 ``_post`` 相同的结构，供规划器继续解析。
+        """
+        req = urllib.request.Request(
+            f"{self.base_url}/chat/completions",
+            data=json.dumps({**payload, "stream": True}).encode("utf-8"),
+            headers={"Content-Type": "application/json",
+                     "Authorization": f"Bearer {self.api_key}"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+            self._http_headers_received(resp.status)
+            content_type = (resp.headers.get("Content-Type") or "").lower()
+            lines = resp
+            if "event-stream" not in content_type:
+                raw = resp.read().decode("utf-8", errors="replace")
+                try:
+                    body = json.loads(raw)
+                except json.JSONDecodeError:
+                    # 少数网关不以 event-stream 标记 SSE，按文本再解析一次。
+                    lines = raw.splitlines()
+                else:
+                    message = ((body.get("choices") or [{}])[0].get("message") or {})
+                    reasoning = message.get("reasoning_content")
+                    text = message.get("content")
+                    if isinstance(reasoning, str) and reasoning:
+                        on_delta("reasoning", reasoning)
+                    if isinstance(text, str) and text:
+                        on_delta("content", text)
+                    return body
+            content_parts, reasoning_parts, usage = [], [], None
+            for raw_line in lines:
+                line = (raw_line.decode("utf-8", errors="replace")
+                        if isinstance(raw_line, bytes) else raw_line).strip()
+                if not line or line.startswith(":") or not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(data)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(chunk.get("usage"), dict):
+                    usage = chunk["usage"]
+                for choice in chunk.get("choices") or []:
+                    delta = choice.get("delta") or {}
+                    reasoning = delta.get("reasoning_content")
+                    text = delta.get("content")
+                    if isinstance(reasoning, str) and reasoning:
+                        reasoning_parts.append(reasoning)
+                        on_delta("reasoning", reasoning)
+                    if isinstance(text, str) and text:
+                        content_parts.append(text)
+                        on_delta("content", text)
+            body = {"choices": [{"message": {
+                "content": "".join(content_parts),
+                "reasoning_content": "".join(reasoning_parts),
+            }}]}
+            if usage:
+                body["usage"] = usage
+            return body
+
     def _http_headers_received(self, status):
         self.last_http_status = status
 

@@ -90,6 +90,7 @@ class LLMPlanner:
         path = Path(paths.DETECTION_CONFIG_DIR)/"vlm_config.json"
         self.client = AdjudicatorClient(path)
         self.config = read_json(path)["vlm"]
+        self.stream_path = None
         if not self.client.api_key:
             raise IntegrationError("CONFIG_MISSING", "缺规划LLM凭据")
 
@@ -194,9 +195,14 @@ class LLMPlanner:
         self.last_request_profile['message_text_utf8_bytes'] = {
             msg['role']: len(msg['content'].encode('utf-8')) for msg in payload['messages']}
         from TCM_Fusion.lib.runtime.hard_calls import post
-        body = post(payload,self.client.timeout_s)
+        stream_path = getattr(self, 'stream_path', None)
+        body = (post(payload, self.client.timeout_s, stream_path=stream_path)
+                if stream_path else post(payload, self.client.timeout_s))
+        message = body["choices"][0]["message"]
+        # 规划模型的隐藏思考只写入本轮thought事件供前端展示，不回灌后续请求。
+        self.last_reasoning_content = str(message.get("reasoning_content") or "").strip()
         try:
-            text = body["choices"][0]["message"]["content"].strip()
+            text = message["content"].strip()
             if text.startswith("```"):
                 text = '\n'.join(text.splitlines()[1:-1])
             reply = json.loads(text)
@@ -255,6 +261,17 @@ class ScriptedPlanner:
         self.contexts.append(copy.deepcopy(context))
         choice = self.selections.pop(0) if self.selections else context["actions"][0]["action_id"]
         return {"action_id": choice, "decision_summary": "模拟规划：按当前合法差异动作选择"}, None
+
+
+def _planning_stream_event(path, **row):
+    """追加规划流式事件供前端实时展示；写入失败不影响规划。"""
+    if not path:
+        return
+    try:
+        with Path(path).open('a', encoding='utf-8') as stream:
+            stream.write(json.dumps(row, ensure_ascii=False) + '\n')
+    except OSError:
+        pass
 
 
 def _resolve_planner_action(reply, choices, eligible):
@@ -1075,6 +1092,7 @@ def build_graph(runtime, toolbox, *, max_requests=6, max_steps=6, planner=None,
             persist({**state, "events": events, "requests": requests, "planning_requests": planning})
             usage = None
             selected_planner = None
+            stream_path = None
             try:
                 if planner_box[0] is None:
                     planner_box[0] = LLMPlanner() if planner_mode == "llm" else ScriptedPlanner()
@@ -1084,7 +1102,21 @@ def build_graph(runtime, toolbox, *, max_requests=6, max_steps=6, planner=None,
                     selected_planner.client.timeout_s = min(
                         workflow.remaining_seconds() - closing_reserve, float(cap))
                 controller.offered(planning, context)
+                if hasattr(selected_planner, "stream_path"):
+                    if trace_path:
+                        stream_path = Path(trace_path).with_name('planning_stream.jsonl')
+                        try:
+                            stream_path.write_text(json.dumps(
+                                {'type': 'start', 'request_number': planning,
+                                 'started_at': started_at}, ensure_ascii=False) + '\n',
+                                encoding='utf-8')
+                        except OSError:
+                            stream_path = None
+                        selected_planner.stream_path = str(stream_path) if stream_path else None
+                    else:
+                        selected_planner.stream_path = None
                 reply, usage = await asyncio.to_thread(selected_planner.choose, context)
+                _planning_stream_event(stream_path, type='done', request_number=planning)
                 from TCM_Fusion.lib.agent.planning_choices import decode
                 reply = decode(reply, context)
             except Exception as exc:
@@ -1096,6 +1128,8 @@ def build_graph(runtime, toolbox, *, max_requests=6, max_steps=6, planner=None,
                     'PLANNER_QUESTION_UNAVAILABLE', 'PLANNER_QUESTIONS_INVALID', 'PLANNER_GOAL_UNAVAILABLE'}
                 fallback_reason = (terminal or ('UPSTREAM_REMOTE_DISCONNECTED' if retryable
                                    else getattr(exc, 'code', 'planning_failed')))
+                _planning_stream_event(stream_path, type='error', request_number=planning,
+                                       reason=fallback_reason)
                 budget = remaining_budget()
                 retry = bool((retryable or format_repair) and planning_attempt == 0 and budget['planning'] > 0
                              and budget['network'] > 0 and budget['total'] >= 2
@@ -1340,9 +1374,11 @@ def build_graph(runtime, toolbox, *, max_requests=6, max_steps=6, planner=None,
                 if override:
                     decision_text['proposed_override_reason'] = override_reason
                     override_reason = audit_summary
+            planner_reasoning = getattr(planner_box[0], "last_reasoning_content", None)
             events.append({"phase": "thought", "decision_source": planner_source,
                            "action_id": chosen['action_id'] if chosen else None,
                            "tool": chosen['tool'] if chosen else None, "usage": usage,
+                           **({"reasoning_content": planner_reasoning} if planner_reasoning else {}),
                            "physical_partner_ids": [p['action_id'] for p in partners],
                            "execution_choice": reply.get('execution_choice',{'kind':'action','format':'legacy'}),
                            "choice_normalization": reply.get('choice_normalization'),

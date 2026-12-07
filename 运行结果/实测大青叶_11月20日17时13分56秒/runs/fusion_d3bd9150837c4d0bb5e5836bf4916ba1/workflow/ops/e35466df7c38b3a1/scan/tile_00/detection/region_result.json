@@ -1,34 +1,3 @@
-{
-  "dets": [
-    {
-      "label": "草酸钙簇晶",
-      "tight_bbox": [
-        941,
-        592,
-        1248,
-        837
-      ],
-      "confidence": "medium",
-      "score": 0.65,
-      "morphology": "棕黄色多角形簇状团块，外缘可见多个短钝棱角，半透明",
-      "source_tight_bbox": [
-        941,
-        592,
-        1248,
-        837
-      ],
-      "locate_expand": 1.5
-    }
-  ],
-  "roi": [
-    0,
-    0,
-    1920,
-    1080
-  ],
-  "feature_id": "cluster_crystal",
-  "engine": "glm_targeted",
-  "count": 1,
-  "replacements": {},
-  "coordinate_system": "original_pixels"
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:83b2ddb4e01e7c90ad0b9d3b9f89bb1a8d40cd545cb6c873641997d197a60ca2
+size 606

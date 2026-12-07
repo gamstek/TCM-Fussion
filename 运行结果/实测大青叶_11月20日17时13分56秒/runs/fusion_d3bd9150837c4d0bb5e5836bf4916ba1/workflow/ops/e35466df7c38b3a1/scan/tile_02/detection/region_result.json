@@ -1,14 +1,3 @@
-{
-  "dets": [],
-  "roi": [
-    0,
-    1080,
-    1920,
-    2160
-  ],
-  "feature_id": "cluster_crystal",
-  "engine": "glm_targeted",
-  "count": 0,
-  "replacements": {},
-  "coordinate_system": "original_pixels"
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:cfd0a055ac8faadd226c4b34abbfdf910d9436cf33dc2170ed5e87dea93bd509
+size 210

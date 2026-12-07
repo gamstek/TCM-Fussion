@@ -1,6 +1,3 @@
-{
-  "schema": "code-signature/v1",
-  "stage": "pipeline_start",
-  "code_signature": "8fcfa5ad85443163f87923edc33880f573f9841ab0792ee6ca59d9a08d7d41db",
-  "at": "2026-11-20T17:13:58+0800"
-}
+version https://git-lfs.github.com/spec/v1
+oid sha256:150b0842eb34bf8448d84eaffc4660bf0453b422ca0f0dfef76ab67b1ee6d66f
+size 189
